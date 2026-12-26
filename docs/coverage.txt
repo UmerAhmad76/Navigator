@@ -1,0 +1,18 @@
+Name                  Stmts   Miss  Cover   Missing
+---------------------------------------------------
+agent/__init__.py         0      0   100%
+agent/api.py            174      6    97%   40-42, 50-53, 298, 311
+agent/benchmark.py       28      5    82%   41-42, 59-61
+agent/browser.py         84     13    85%   15, 25, 63, 73, 84-89, 99, 105, 114, 117
+agent/db.py              12      1    92%   25
+agent/repository.py      19      0   100%
+agent/security.py       145      6    96%   22, 64, 146, 153, 208, 235
+agent/service.py         29      0   100%
+agent/telemetry.py       10     10     0%   1-11
+agent/train.py           78      8    90%   176-182, 223, 227
+agent/worker.py          66      5    92%   54, 89, 118-120
+agent/workflow.py       144     14    90%   94, 100, 104, 115, 153-157, 171, 179-181, 203, 215, 218
+---------------------------------------------------
+TOTAL                   789     68    91%
+Required test coverage of 90% reached. Total coverage: 91.38%
+================== 26 passed, 1 warning in 120.15s (0:02:00) ===================

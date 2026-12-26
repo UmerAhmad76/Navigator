@@ -1,0 +1,6 @@
+global:
+  scrape_interval: 20s
+scrape_configs:
+  - job_name: navigator
+    static_configs:
+      - targets: ['api:8000']

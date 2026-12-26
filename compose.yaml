@@ -1,0 +1,162 @@
+name: navigator
+x-runtime: &runtime
+  image: navigator-local:2
+  build: .
+  init: true
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  networks: [private]
+  pids_limit: 200
+  mem_limit: 512m
+x-db: &db
+  DATABASE_URL: postgresql://navigator:${DB_PASSWORD:?run setup.sh}@db:5432/${NAV_DATABASE:-navigator}
+  REDIS_URL: redis://redis:6379/0
+  PORTAL: http://portal:8899
+  SITES: '${SITES:-{"Depot":"http://portal:8899","Ledger":"http://ledger:8899/ledger.html"}}'
+  BROWSER_ENDPOINT: ws://browser:3000/
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run setup.sh}
+      POSTGRES_USER: navigator
+      POSTGRES_DB: navigator
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U navigator -d navigator"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  redis:
+    image: redis:7-alpine
+    networks: [private]
+    mem_limit: 128m
+    restart: unless-stopped
+    command: [redis-server,--appendonly,"yes",--maxmemory,64mb,--maxmemory-policy,noeviction]
+    volumes: [broker:/data]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  portal: &portal
+    <<: *runtime
+    networks: [targets]
+    mem_limit: 80m
+    command: ["python","-m","http.server","8899","--directory","portal"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8899/')"]
+      interval: 10s
+      timeout: 4s
+      retries: 15
+  ledger:
+    <<: *portal
+  browser:
+    <<: *runtime
+    networks: [targets,control]
+    mem_limit: 640m
+    shm_size: 256mb
+    read_only: true
+    tmpfs: ["/tmp:size=192m,mode=1777","/home/runner:size=24m,uid=1000"]
+    command: ["python","-m","playwright","run-server","--host","0.0.0.0","--port","3000","--max-clients","2"]
+    healthcheck:
+      test: ["CMD","python","-c","import socket; socket.create_connection(('127.0.0.1',3000),3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  api:
+    <<: *runtime
+    environment:
+      <<: *db
+      OPERATOR_KEY: ${OPERATOR_KEY:?run setup.sh}
+      VAULT_KEY: ${VAULT_KEY:-${OPERATOR_KEY}}
+      AUDIT_KEY: ${AUDIT_KEY:-${OPERATOR_KEY}}
+      JWT_SECRET: ${JWT_SECRET:-${OPERATOR_KEY}}
+      HTTPS: ${HTTPS:-0}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: navigator
+    networks: [private,edge,control]
+    ports: ["127.0.0.1:${NAV_PORT:-8070}:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    command: ["sh","-ec","python -m alembic upgrade head && exec python -m uvicorn agent.api:app --host 0.0.0.0"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 8s
+      timeout: 5s
+      retries: 25
+  worker:
+    <<: *runtime
+    environment: *db
+    networks: [private,control]
+    mem_limit: 640m
+    depends_on:
+      api: {condition: service_healthy}
+      portal: {condition: service_healthy}
+      ledger: {condition: service_healthy}
+      browser: {condition: service_healthy}
+    shm_size: 256mb
+    command: ["celery","-A","agent.worker:app","worker","-B","-s","/tmp/beat","--concurrency=1","--loglevel=WARNING"]
+    healthcheck:
+      test: ["CMD-SHELL","celery -A agent.worker:app inspect ping -d celery@$$HOSTNAME -t 5 | grep pong"]
+      interval: 60s
+      timeout: 25s
+      retries: 4
+      start_period: 20s
+  backup:
+    profiles: [backup]
+    image: postgres:16-bookworm
+    networks: [private]
+    volumes: [dumps:/backup]
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+    command: ["sh","-ec","umask 077; while true; do f=/backup/$$(date -u +%Y%m%dT%H%M%S); pg_dump -h db -U navigator -Fc navigator > $$f.tmp && pg_restore -l $$f.tmp >/dev/null && mv $$f.tmp $$f.dump; sleep 86400; done"]
+  trainer:
+    profiles: [ml]
+    build: {context: ., target: tracking}
+    networks: [private]
+    environment:
+      MLFLOW_TRACKING_URI: sqlite:////app/data/mlflow.db
+    volumes: [models:/app/data]
+    command: ["python","-m","agent.train"]
+  prometheus:
+    profiles: [observe]
+    image: prom/prometheus:v3.5.0
+    networks: [private]
+    mem_limit: 320m
+    volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro",metrics:/prometheus]
+  grafana:
+    profiles: [observe]
+    image: grafana/grafana:12.1.1
+    networks: [private,edge]
+    mem_limit: 384m
+    ports: ["127.0.0.1:3070:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-${OPERATOR_KEY}}
+    volumes: [dashboards:/var/lib/grafana,"./ops/datasource.yml:/etc/grafana/provisioning/datasources/navigator.yml:ro"]
+  traces:
+    profiles: [observe]
+    image: jaegertracing/all-in-one:1.68.0
+    networks: [private,edge]
+    mem_limit: 256m
+    ports: ["127.0.0.1:16686:16686"]
+networks:
+  private: {internal: true}
+  targets: {internal: true}
+  control: {internal: true}
+  edge: {}
+volumes:
+  pgdata:
+  broker:
+  metrics:
+  dashboards:
+  dumps:
+  models:

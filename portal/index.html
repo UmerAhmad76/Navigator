@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>Depot · Warehouse</title>
+  <style>
+    body {
+      font: 18px Arial;
+      color: #182e38;
+      background: #f4f6f9;
+      margin: 0;
+    }
+    header {
+      background: #213947;
+      color: white;
+      padding: 22px 6%;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+    main {
+      margin: 34px 6%;
+    }
+    button,
+    input,
+    select {
+      padding: 12px 18px;
+      border: 1px solid #b5c2cc;
+      background: white;
+      color: inherit;
+      font: inherit;
+      border-radius: 4px;
+      margin: 6px 12px 12px 0;
+    }
+    button {
+      background: #176554;
+      color: white;
+      border: 0;
+    }
+    label {
+      display: block;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 14px;
+      border-bottom: 1px solid #ddd;
+    }
+    h1 {
+      font-size: 32px;
+    }
+    output {
+      display: block;
+      margin-top: 24px;
+      font-size: 24px;
+    }
+  </style>
+  <header>DEPOT &nbsp; / &nbsp; Multan warehouse</header>
+  <main>
+    <section id="home">
+      <h1>Warehouse overview</h1>
+      <button onclick="show('items')">Browse inventory</button>
+      <button onclick="show('stats')">View totals</button>
+      <button onclick="show('form')">New request</button>
+    </section>
+    <section hidden id="items">
+      <h1>Inventory</h1>
+      <label>Stock below <input type="number" id="limit" value="1000" /></label>
+      <button onclick="filterRows()">Apply filter</button>
+      <table>
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Product</th>
+            <th>Units</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+    <section hidden id="stats">
+      <h1>Stock totals</h1>
+      <output id="totals"></output>
+    </section>
+    <section hidden id="form">
+      <h1>Restock request</h1>
+      <form>
+        <label
+          >Product code
+          <select id="sku"></select
+        ></label>
+        <label
+          >Units <input id="qty" required type="number" min="1" max="999"
+        /></label>
+        <button>Submit request</button>
+      </form>
+      <output id="receipt"></output>
+    </section>
+  </main>
+  <script>
+    const rows = [
+      ["KB-101", "Mechanical keyboard", 8],
+      ["MS-202", "Wireless mouse", 10],
+      ["ST-303", "Laptop stand", 5],
+      ["CB-404", "USB cable", 24],
+    ];
+    function show(id) {
+      document
+        .querySelectorAll("section")
+        .forEach((s) => (s.hidden = s.id !== id));
+    }
+    function filterRows() {
+      document.querySelector("tbody").innerHTML = rows
+        .filter((r) => r[2] < +limit.value)
+        .map(
+          (r) => "<tr>" + r.map((v) => "<td>" + v + "</td>").join("") + "</tr>",
+        )
+        .join("");
+    }
+    for (const [code] of rows) sku.add(new Option(code, code));
+    totals.textContent =
+      rows.length +
+      " products · " +
+      rows.reduce((a, r) => a + r[2], 0) +
+      " units";
+    document.querySelector("form").onsubmit = (e) => {
+      e.preventDefault();
+      receipt.textContent = "Requested " + qty.value + " × " + sku.value;
+      e.submitter.disabled = true;
+    };
+    filterRows();
+    if (location.search === "?changed")
+      document
+        .querySelectorAll("button")
+        .forEach((b) => (b.textContent = "Now " + b.textContent));
+  </script>
+</html>

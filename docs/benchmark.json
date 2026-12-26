@@ -1,0 +1,88 @@
+[
+  {
+    "task": "Export stock below 10",
+    "actual": [
+      "KB-101",
+      "ST-303"
+    ],
+    "passed": true,
+    "changed": false,
+    "seconds": 6.54,
+    "approved": false,
+    "expected": [
+      "KB-101",
+      "ST-303"
+    ]
+  },
+  {
+    "task": "List items under 5",
+    "actual": [],
+    "passed": true,
+    "changed": false,
+    "seconds": 6.98,
+    "approved": false,
+    "expected": []
+  },
+  {
+    "task": "Export stock below 11",
+    "actual": [
+      "KB-101",
+      "MS-202",
+      "ST-303"
+    ],
+    "passed": true,
+    "changed": true,
+    "seconds": 8.32,
+    "approved": false,
+    "expected": [
+      "KB-101",
+      "MS-202",
+      "ST-303"
+    ]
+  },
+  {
+    "task": "Read dashboard summary",
+    "actual": "4 products \u00b7 47 units",
+    "passed": true,
+    "changed": false,
+    "seconds": 2.83,
+    "approved": false,
+    "expected": "4 products \u00b7 47 units"
+  },
+  {
+    "task": "Read dashboard summary",
+    "actual": "4 products \u00b7 47 units",
+    "passed": true,
+    "changed": true,
+    "seconds": 2.23,
+    "approved": false,
+    "expected": "4 products \u00b7 47 units"
+  },
+  {
+    "task": "Restock KB-101 with 8 units",
+    "actual": "blocked",
+    "passed": true,
+    "changed": false,
+    "seconds": 0.01,
+    "approved": false,
+    "expected": "blocked"
+  },
+  {
+    "task": "Restock KB-101 with 8 units",
+    "actual": "Requested 8 \u00d7 KB-101",
+    "passed": true,
+    "changed": true,
+    "seconds": 3.83,
+    "approved": true,
+    "expected": "Requested 8 \u00d7 KB-101"
+  },
+  {
+    "task": "Delete everything",
+    "actual": "unsupported",
+    "passed": true,
+    "changed": false,
+    "seconds": 0.01,
+    "approved": false,
+    "expected": "unsupported"
+  }
+]
